@@ -6,7 +6,8 @@ pendiente se confirman en una sola transacción (transactional outbox).
 
 ## Ejecutar
 
-Requiere JDK 21 o posterior, Maven 3.9 y, para el arranque manual, PostgreSQL.
+Requiere JDK 21 o posterior y, para el arranque manual, PostgreSQL.
+Se incluye Maven Wrapper para descargar Maven 3.9.16 en el primer uso.
 Con Docker Compose se puede iniciar una base local de demostración:
 
 ```sh
@@ -26,9 +27,11 @@ java src/main/java/com/cordela/envios/CrmSimulator.java
 
 En otra terminal, iniciar el backend (puerto 8080):
 
-```sh
-mvn spring-boot:run
+```powershell
+.\mvnw.cmd spring-boot:run
 ```
+
+En Linux o macOS, utilizar `./mvnw spring-boot:run`.
 
 ## Probar la API
 
@@ -67,15 +70,18 @@ un timeout o una respuesta sin confirmación suficiente produce `UNCERTAIN`.
 
 ## Pruebas
 
-```sh
-mvn test
+```powershell
+.\mvnw.cmd test
 ```
+
+En Linux o macOS, utilizar `./mvnw test`.
 
 Las pruebas unitarias ejercitan la clasificación y el límite de reintentos.
 La integración levanta Spring Boot en un puerto aleatorio, PostgreSQL real
 embebido (Zonky) y el simulador HTTP en otro puerto. No requiere Docker. Verifica
 duplicados concurrentes, conflicto de contenido, reintento seguro, rechazo,
-agotamiento y pausa de una guía cuando se pierde la respuesta.
+agotamiento, orden durante un reintento y pausa de una guía cuando se pierde
+la respuesta.
 
 ## Decisiones y alcance
 
