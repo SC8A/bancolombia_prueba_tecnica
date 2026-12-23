@@ -19,6 +19,14 @@ La aplicación inicializa sus tablas y admite las variables `DB_URL`, `DB_USER`,
 `DB_PASSWORD`, `CRM_URL` y `CRM_TIMEOUT_MS`. Los valores predeterminados corresponden
 al entorno local del archivo Compose. Las credenciales de ejemplo son exclusivamente locales.
 
+Para conectar una base propia, copiar `.env.example` a `.env` en la raíz del
+proyecto y ajustar `DB_URL`, `DB_USER` y `DB_PASSWORD`. Spring Boot importa este
+archivo al arrancar desde la raíz. Usar formato Java Properties (sin comillas
+alrededor de los valores). El archivo `.env` está excluido de Git.
+
+**Importante:** En la ruta src\main\resources\schema.sql copie y pegue este schema en la base de datos que va a conectar para que este proyecto funcione.
+
+
 En otra terminal, iniciar el CRM simulado (puerto 8081):
 
 ```sh
