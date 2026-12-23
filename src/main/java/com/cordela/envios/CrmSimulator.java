@@ -5,7 +5,9 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,6 +25,7 @@ public final class CrmSimulator implements AutoCloseable {
     private static class Counters {
         final AtomicInteger requests = new AtomicInteger();
         final AtomicInteger applied = new AtomicInteger();
+        final ConcurrentLinkedQueue<String> appliedBodies = new ConcurrentLinkedQueue<>();
     }
 
     public CrmSimulator(int port, long responseDelayMs) throws IOException {
@@ -46,13 +49,17 @@ public final class CrmSimulator implements AutoCloseable {
         return stats.computeIfAbsent(guide, key -> new Counters()).applied.get();
     }
 
+    public List<String> appliedBodies(String guide) {
+        return List.copyOf(stats.computeIfAbsent(guide, key -> new Counters()).appliedBodies);
+    }
+
     private void change(HttpExchange exchange) throws IOException {
         try (exchange) {
             if (!"POST".equals(exchange.getRequestMethod())) {
                 exchange.sendResponseHeaders(405, -1);
                 return;
             }
-            exchange.getRequestBody().transferTo(java.io.OutputStream.nullOutputStream());
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             String guide = exchange.getRequestURI().getPath().substring("/changes/".length());
             Counters counters = stats.computeIfAbsent(guide, key -> new Counters());
             int attempt = counters.requests.incrementAndGet();
@@ -61,6 +68,7 @@ public final class CrmSimulator implements AutoCloseable {
             } else if (guide.startsWith("agotado-") || (guide.startsWith("reintento-") && attempt == 1)) {
                 reply(exchange, 503, "NOT_APPLIED");
             } else {
+                counters.appliedBodies.add(body);
                 counters.applied.incrementAndGet();
                 if (guide.startsWith("incierto-")) {
                     try {

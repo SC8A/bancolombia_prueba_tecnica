@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -20,6 +22,7 @@ import static org.awaitility.Awaitility.await;
 import static com.cordela.envios.ShipmentEvent.Status.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class DeliveryIntegrationTest {
     private static final EmbeddedPostgres postgres;
     private static final CrmSimulator crm;
@@ -67,7 +70,8 @@ class DeliveryIntegrationTest {
     }
 
     @AfterAll
-    static void stop() throws IOException {
+    static void stop(@Autowired ScheduledAnnotationBeanPostProcessor scheduling) throws IOException {
+        scheduling.destroy();
         crm.close();
         postgres.close();
     }
@@ -100,6 +104,24 @@ class DeliveryIntegrationTest {
         assertThat(event(id).attempts()).isEqualTo(2);
         assertThat(crm.requests(guide)).isEqualTo(2);
         assertThat(crm.applied(guide)).isEqualTo(1);
+    }
+
+    @Test
+    void aLaterChangeWaitsForTheSuccessfulRetryOfAnEarlierVersion() {
+        String guide = "reintento-orden";
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        register(guide, first, "EN_CAMINO");
+        register(guide, second, "ENTREGADO");
+        waitFor(second, CONFIRMED);
+        assertThat(event(first).status()).isEqualTo(CONFIRMED);
+        assertThat(event(first).version()).isEqualTo(1);
+        assertThat(event(second).version()).isEqualTo(2);
+        assertThat(event(first).attempts()).isEqualTo(2);
+        assertThat(event(second).attempts()).isEqualTo(1);
+        assertThat(crm.appliedBodies(guide)).hasSize(2);
+        assertThat(crm.appliedBodies(guide).get(0)).contains(first.toString());
+        assertThat(crm.appliedBodies(guide).get(1)).contains(second.toString());
     }
 
     @Test
